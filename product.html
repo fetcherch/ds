@@ -11,7 +11,10 @@
 </head>
 <header>
     <div class="header">
-            <h1><a href="index.html">ShopEase</a></h1>
+        <div class="headerlogotext">
+            <img class="headerlogo" src="download.svg" alt="">
+            <h1><a href="index.html">Dandaa</a></h1>
+        </div>
             <div class="cart-icon">
                     <button class="headerbutton" onclick="toggleCart()">Cart (<span id="cartCount">0</span>)</button>
             </div>
@@ -24,12 +27,12 @@
         <div id="productBox">Loading product...</div>
     </div>
 
-<div class="background">
+
 <div class="container">
     <h2>Similar Products</h2>
     <div id="similarProducts" class="products">Loading similar products...</div>
 </div>
-</div>
+
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
@@ -116,6 +119,7 @@ async function loadProduct() {
 
             <div class="productflex">
                 <div>
+                    <div class="category">${data.category}</div>
                     <h1>${data.name}</h1>
                     <p>${data.description || ""}</p>
                     <br>
@@ -246,111 +250,10 @@ async function loadSimilarProducts(category, currentId) {
 
 loadProduct();
 
-/* ================= CART SYSTEM ================= */
 
-let cart = JSON.parse(localStorage.getItem("cart")) || [];
-
-function toggleCart() {
-    document.getElementById("cartOverlay")
-        .classList.toggle("hidden");
-
-    renderCart();
-}
-
-function saveCart() {
-    localStorage.setItem("cart", JSON.stringify(cart));
-}
-
-function updateCartCount() {
-    const el = document.getElementById("cartCount");
-    if (el) el.innerText = cart.length;
-}
-
-function addToCart(product) {
-    cart.push(product);
-    saveCart();
-    updateCartCount();
-}
-
-function removeItem(index) {
-    cart.splice(index, 1);
-    saveCart();
-    updateCartCount();
-    renderCart();
-}
-
-/* ================= RENDER CART ================= */
-
-function renderCart() {
-
-    const container = document.getElementById("cartContainer");
-    const totalBox = document.getElementById("totalPrice");
-
-    container.innerHTML = "";
-
-    let total = 0;
-
-    if (cart.length === 0) {
-        totalBox.innerText = "Total: $0.00";
-        container.innerHTML = "<p>Your cart is empty.</p>";
-        return;
-    }
-
-    cart.forEach((item, index) => {
-
-        total += Number(item.price);
-
-        container.innerHTML += `
-            <div class="cart-item">
-                <img 
-                    src="${item.image_url}" 
-                    class="cart-img"
-                    data-id="${item.id}"
-                    style="cursor:pointer;"
-                >
-                <div>
-                    <h4>${item.name}</h4>
-                    <p>$${item.price}</p>
-                    <button onclick="removeItem(${index})">Remove</button>
-                </div>
-            </div>
-        `;
-    });
-
-    totalBox.innerText = "Total: $" + total.toFixed(2);
-
-    /* CLICK IMAGE → PRODUCT PAGE */
-    document.querySelectorAll(".cart-img").forEach(img => {
-        img.addEventListener("click", () => {
-            const id = img.dataset.id;
-            window.location.href = `product.html?id=${id}`;
-        });
-    });
-}
-
-/* ================= CHECKOUT ================= */
-
-function goToCheckout() {
-    if (cart.length === 0) {
-        alert("Your cart is empty");
-        return;
-    }
-
-    window.location.href = "checkout.html";
-}
-
-/* ================= INIT ================= */
-
-document.addEventListener("DOMContentLoaded", () => {
-    updateCartCount();
-
-    const overlay = document.getElementById("cartOverlay");
-    const panel = document.querySelector(".cart-panel");
-
-    overlay?.addEventListener("click", toggleCart);
-    panel?.addEventListener("click", (e) => e.stopPropagation());
-});
 </script>
+<script src="cart.js"></script>
+
 <!-- ================= CART OVERLAY ================= -->
 <div id="cartOverlay" class="cart-overlay hidden">
     <div class="cart-panel">
@@ -374,7 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <div class="footer-brand">
       <h3>ShopEase</h3>
-      <p>Effortless shopping, delivered fast.</p>
+      
     </div>
 
     <div class="footer-columns">
