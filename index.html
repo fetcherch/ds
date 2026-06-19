@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Panpa Store</title>
+<title>Danpa Store</title>
 
 <link rel="stylesheet" href="style.css">
 <link rel="icon" type="image/svg+xml" href="/download.svg">
@@ -16,7 +16,7 @@
     <div class="header">
         <div class="headerlogotext">
             <img class="headerlogo" src="download.svg" alt="">
-            <h1><a href="index.html">Panpa</a></h1>
+            <h1><a href="index.html">Danpa</a></h1>
         </div>
             <div class="cart-icon">
                     <button class="headerbutton" onclick="toggleCart()">Cart (<span id="cartCount">0</span>)</button>
@@ -54,7 +54,7 @@
 
 <div class="container">
 
-    <div class="downscalefix" id="featuredProduct"></div>
+    <div id="featuredProduct"></div>
 
     <div id="errorBox" style="color:red;text-align:center;"></div>
 
@@ -162,7 +162,7 @@ window.addEventListener("scroll", () => {
 document.getElementById("searchInput")
 .addEventListener("input", (e) => {
 
-    const value = e.target.value.trim().toLowerCase();
+    let value = e.target.value.trim().toLowerCase();
 
     clearTimeout(searchTimeout);
 
@@ -178,6 +178,9 @@ document.getElementById("searchInput")
         }
 
         isSearching = true;
+
+        // ✅ FIX: escape commas so Supabase doesn't break parsing
+        value = value.replace(/,/g, "%2C");
 
         const { data, error } =
             await supabaseClient
@@ -408,7 +411,7 @@ loadProducts();
   <div class="footer-inner">
 
     <div class="footer-brand">
-      <h3>Panpa</h3>
+      <h3>Danpa</h3>
       
     </div>
 
@@ -444,7 +447,7 @@ loadProducts();
     </div>
 
     <div class="footer-bottom">
-      © 2026 Panpa
+      © 2026 Danpa
     </div>
 
   </div>

@@ -13,7 +13,7 @@
     <div class="header">
         <div class="headerlogotext">
             <img class="headerlogo" src="download.svg" alt="">
-            <h1><a href="index.html">Panpa</a></h1>
+            <h1><a href="index.html">Danpa</a></h1>
         </div>
             <div class="cart-icon">
                     <button class="headerbutton" onclick="toggleCart()">Cart (<span id="cartCount">0</span>)</button>
@@ -54,203 +54,428 @@ const supabaseClient =
 
 let currentProduct = null;
 
+// selections
+let selectedVariation1 = null;
+let selectedVariation2 = null;
+let selectedColor = null;
+
+let currentColorIndex = 0;
+
 // get product id from URL
 const params = new URLSearchParams(window.location.search);
 const productId = params.get("id");
 
 async function loadProduct() {
-    if (!productId) {
-        document.getElementById("productBox").innerHTML =
-            "No product selected.";
-        return;
-    }
 
-    const { data, error } = await supabaseClient
-        .from("products")
-        .select("*")
-        .eq("id", productId)
-        .single();
+  if (!productId) {
+    document.getElementById("productBox").innerHTML =
+      "No product selected.";
+    return;
+  }
 
-    if (error) {
-        document.getElementById("productBox").innerHTML =
-            "Error loading product.";
-        console.error(error);
-        return;
-    }
+  const { data, error } = await supabaseClient
+    .from("products")
+    .select("*")
+    .eq("id", productId)
+    .single();
 
-    currentProduct = data;
+  if (error) {
+    document.getElementById("productBox").innerHTML =
+      "Error loading product.";
+    console.error(error);
+    return;
+  }
 
-    /* ================= FILTER IMAGES ================= */
-    const images = [
-        data.image_url,
-        data.image_url2,
-        data.image_url3,
-        data.image_url4,
-        data.image_url5,
-        data.image_url6
-    ].filter(img => img && img.trim() !== "");
+  currentProduct = data;
 
-    const mainImage = data.image_url || "";
+  /* ================= IMAGE SYSTEM ================= */
 
-    /* ================= MAIN IMAGE + THUMBNAILS ================= */
-    const thumbnails = images
-        .map(img => `
-            <img 
-                src="${img}" 
-                alt="${data.name}" 
-                class="thumbnail"
-                style="cursor:pointer;"
-            >
-        `)
-        .join("");
+  function splitVariants(field) {
+    if (!field) return [];
+    return field.split("|||").map(v => v.trim()).filter(Boolean);
+  }
 
-    document.getElementById("productBox").innerHTML = `
-        <div class="product-page">
-            <div class="productimages">
-                
-                ${mainImage ? `
-                    <img id="mainProductImage" src="${mainImage}" alt="${data.name}">
-                ` : ""}
+  function getImagesForColor(index = 0) {
 
-                <div class="productimagesbottom">
-                    ${thumbnails}
-                </div>
-            </div>
+    const fields = [
+      data.image_url,
+      data.image_url2,
+      data.image_url3,
+      data.image_url4,
+      data.image_url5,
+      data.image_url6
+    ];
 
-            <div class="productflex">
-                <div>
-                    <div class="category">${data.category}</div>
-                    <h1>${data.name}</h1>
-                    <p>${data.description || ""}</p>
-                    <br>
-                    <p>${data.long_description || ""}</p>
-                </div>
+    return fields
+      .map(field => {
+        const variants = splitVariants(field);
+        return variants[index] || variants[0];
+      })
+      .filter(Boolean);
+  }
 
-                <div>
-                    <h2 class="paddingtopdown">$${data.price}</h2>
-                    <button id="addToCartBtn">
-                        Add to Cart
-                    </button>
-                </div>
-            </div>
-        </div>
-    `;
+  function renderImages(index) {
 
-    /* ================= THUMBNAIL CLICK LOGIC ================= */
+    const images = getImagesForColor(index);
+
     const mainImageEl = document.getElementById("mainProductImage");
+    const thumbs = document.querySelector(".productimagesbottom");
 
-    document.querySelectorAll(".thumbnail").forEach((thumb) => {
-        thumb.addEventListener("click", () => {
-            if (mainImageEl) {
-                mainImageEl.src = thumb.src;
-            }
+    if (mainImageEl && images.length) {
+      mainImageEl.src = images[0];
+    }
 
-            // Remove active from all thumbnails
-            document.querySelectorAll(".thumbnail").forEach((img) => {
-                img.classList.remove("active");
-            });
+    if (!thumbs) return;
 
-            // Add active to clicked thumbnail
-            thumb.classList.add("active");
-        });
+    thumbs.innerHTML = images.map(img => `
+      <img src="${img}" class="thumbnail" style="cursor:pointer;">
+    `).join("");
+
+    thumbs.querySelectorAll(".thumbnail").forEach(thumb => {
+      thumb.addEventListener("click", () => {
+        if (mainImageEl) mainImageEl.src = thumb.src;
+      });
     });
 
-    document.querySelector(".thumbnail")?.classList.add("active");
+    thumbs.querySelector(".thumbnail")?.classList.add("active");
+  }
 
-    /* ================= ADD TO CART ================= */
-    document
-        .getElementById("addToCartBtn")
-        .addEventListener("click", () => {
-            addToCart(currentProduct);
-        });
+  /* ================= VARIATION 1 ================= */
 
-    loadSimilarProducts(data.category, data.id);
+  const v1Raw = data.variations1 || "";
+
+  const v1Parts = v1Raw
+    .split(",")
+    .map(v => v.trim())
+    .filter(Boolean);
+
+  const v1Title = v1Parts[0] || "";
+  const v1Options = v1Parts.slice(1);
+
+  const v1Buttons = v1Options.map(v => `
+    <button class="variation1-btn variation-btn" data-value="${v}">
+      ${v}
+    </button>
+  `).join("");
+
+  /* ================= VARIATION 2 ================= */
+
+  const v2Raw = data.variations2 || "";
+
+  const v2Parts = v2Raw
+    .split(",")
+    .map(v => v.trim())
+    .filter(Boolean);
+
+  const v2Title = v2Parts[0] || "";
+  const v2Options = v2Parts.slice(1);
+
+  const v2Buttons = v2Options.map(v => `
+    <button class="variation2-btn variation-btn" data-value="${v}">
+      ${v}
+    </button>
+  `).join("");
+
+  /* ================= COLORS ================= */
+
+const colorRaw = data.colors || "";
+
+const colorParts = colorRaw
+  .split(",")
+  .map(v => v.trim())
+  .filter(Boolean);
+
+const colorOptions = colorParts.map(item => {
+  const [name, hex] = item.split(":");
+  return {
+    name: (name || "").trim(),
+    hex: (hex || "").trim()
+  };
+});
+
+const colorButtons = colorOptions.map((c, i) => `
+  <button
+    class="color-btn"
+    data-index="${i}"
+    data-name="${c.name}"
+    data-hex="${c.hex}"
+    style="background:${c.hex}"
+    title="${c.name}">
+  </button>
+`).join("");
+
+// after render (IMPORTANT)
+setTimeout(() => {
+
+  const buttons = document.querySelectorAll(".color-btn");
+  if (!buttons.length) return;
+
+  function selectColor(btn) {
+
+    document.querySelectorAll(".color-btn")
+      .forEach(b => b.classList.remove("selected"));
+
+    btn.classList.add("selected");
+
+    selectedColor = btn.dataset.name;
+    currentColorIndex = Number(btn.dataset.index);
+
+    renderImages(currentColorIndex);
+
+    const title = document.querySelector("#colorTitle");
+    if (title) title.innerText = selectedColor;
+  }
+
+  buttons.forEach(btn => {
+    btn.addEventListener("click", () => selectColor(btn));
+  });
+
+  // ✅ AUTO-SELECT FIRST COLOR
+  selectColor(buttons[0]);
+
+}, 0);
+
+  /* ================= RENDER ================= */
+
+  document.getElementById("productBox").innerHTML = `
+    <div class="product-page">
+
+      <div class="productimages">
+
+        ${
+          data.image_url
+            ? `<img id="mainProductImage" src="${data.image_url}" alt="${data.name}">`
+            : ""
+        }
+
+        <div class="productimagesbottom"></div>
+
+      </div>
+
+      <div class="productflex">
+
+        <div>
+
+          <div class="category">${data.category}</div>
+
+          <h1>${data.name}</h1>
+
+          <p>${data.description || ""}</p>
+          <p>${data.long_description || ""}</p>
+
+          ${
+            v1Options.length
+              ? `
+              <div class="variations-container">
+                <h4>${v1Title || "Option 1"}</h4>
+                <div class="variations">${v1Buttons}</div>
+              </div>
+            `
+              : ""
+          }
+
+          ${
+            v2Options.length
+              ? `
+              <div class="variations-container">
+                <h4>${v2Title || "Option 2"}</h4>
+                <div class="variations">${v2Buttons}</div>
+              </div>
+            `
+              : ""
+          }
+
+          ${
+            colorOptions.length
+              ? `
+              <div class="variations-container">
+                <h4 id="colorTitle">Colors</h4>
+                <div class="variations">${colorButtons}</div>
+              </div>
+            `
+              : ""
+          }
+
+        </div>
+
+        <div>
+
+          <h2 class="paddingtopdown">$${data.price}</h2>
+
+          <button class="add-btn" id="addToCartBtn">Add to Cart</button>
+
+        </div>
+
+      </div>
+
+    </div>
+  `;
+
+  /* ================= INITIAL RENDER ================= */
+
+  renderImages(0);
+
+  /* ================= COLORS ================= */
+
+  document.querySelectorAll(".color-btn").forEach((btn, i) => {
+
+    btn.addEventListener("click", () => {
+
+      document.querySelectorAll(".color-btn")
+        .forEach(b => b.classList.remove("selected"));
+
+      btn.classList.add("selected");
+
+      selectedColor = btn.dataset.name;
+      currentColorIndex = Number(btn.dataset.index);
+
+      renderImages(currentColorIndex);
+
+      const title = document.querySelector("#colorTitle");
+      if (title) title.innerText = selectedColor;
+    });
+
+  });
+
+  /* ================= THUMBNAILS ================= */
+
+  document.addEventListener("click", (e) => {
+    if (e.target.classList.contains("thumbnail")) {
+      const main = document.getElementById("mainProductImage");
+      if (main) main.src = e.target.src;
+    }
+  });
+
+  /* ================= VARIATIONS ================= */
+
+  document.querySelectorAll(".variation1-btn").forEach((btn, i) => {
+    if (i === 0) {
+      btn.classList.add("selected");
+      selectedVariation1 = btn.dataset.value;
+    }
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".variation1-btn")
+        .forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedVariation1 = btn.dataset.value;
+    });
+  });
+
+  document.querySelectorAll(".variation2-btn").forEach((btn, i) => {
+    if (i === 0) {
+      btn.classList.add("selected");
+      selectedVariation2 = btn.dataset.value;
+    }
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".variation2-btn")
+        .forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedVariation2 = btn.dataset.value;
+    });
+  });
+
+  /* ================= ADD TO CART ================= */
+
+document.getElementById("addToCartBtn").addEventListener("click", () => {
+
+  const selectedImages = (() => {
+
+    const fields = [
+      currentProduct.image_url,
+      currentProduct.image_url2,
+      currentProduct.image_url3,
+      currentProduct.image_url4,
+      currentProduct.image_url5,
+      currentProduct.image_url6
+    ];
+
+    function splitVariants(field) {
+      if (!field) return [];
+      return field.split("|||").map(v => v.trim()).filter(Boolean);
+    }
+
+    const images = fields
+      .map(field => {
+        const variants = splitVariants(field);
+        return variants[currentColorIndex] || variants[0];
+      })
+      .filter(Boolean);
+
+    return images[0] || currentProduct.image_url;
+
+  })();
+
+  addToCart({
+    ...currentProduct,
+    selectedVariation1,
+    selectedVariation2,
+    selectedColor,
+    selectedColorIndex: currentColorIndex,
+    selectedImage: selectedImages
+  });
+});
+
+loadSimilarProducts(data.category, data.id);
 }
 
 /* ================= SIMILAR PRODUCTS ================= */
 
 async function loadSimilarProducts(category, currentId) {
 
-    const container = document.getElementById("similarProducts");
+  const container = document.getElementById("similarProducts");
+  if (!container) return;
 
-    if (!container) return;
+  const { data, error } = await supabaseClient
+    .from("products")
+    .select("*")
+    .eq("category", category)
+    .neq("id", currentId);
 
-    const { data, error } = await supabaseClient
-        .from("products")
-        .select("*")
-        .eq("category", category)
-        .neq("id", currentId);
+  if (error) {
+    container.innerHTML = "<p>Unable to load similar products.</p>";
+    return;
+  }
 
-    if (error) {
-        console.error(error);
-        container.innerHTML =
-            "<p>Unable to load similar products.</p>";
-        return;
-    }
+  const randomProducts = [...data]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 8);
 
-    if (!data || data.length === 0) {
-        container.innerHTML =
-            "<p>No similar products found.</p>";
-        return;
-    }
+  container.innerHTML = "";
 
-    const randomProducts = [...data]
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 8);
+  randomProducts.forEach(product => {
+    container.innerHTML += `
+      <div class="card" data-id="${product.id}">
+        ${product.image_url ? `<img src="${product.image_url}">` : ""}
+        <div class="card-content">
+          <div>
+            <div class="category">${product.category}</div>
+            <h3>${product.name}</h3>
+          </div>
+          <div>
+            <div class="price">$${product.price}</div>
+            <button class="add-btn">Add to Cart</button>
+          </div>
+        </div>
+      </div>
+    `;
+  });
 
-    container.innerHTML = "";
-
-    randomProducts.forEach((product) => {
-
-        container.innerHTML += `
-            <div class="card" data-id="${product.id}">
-                
-                ${product.image_url ? `
-                    <img src="${product.image_url}" alt="${product.name}">
-                ` : ""}
-
-                <div class="card-content">
-                    <div>
-                        <div class="category">${product.category}</div>
-                        <h3>${product.name}</h3>
-                        <p>${product.description || ""}</p>
-                    </div>
-
-                    <div>
-                        <div class="price">$${product.price}</div>
-                        <button class="add-btn">
-                            Add to Cart
-                        </button>
-                    </div>
-                </div>
-            </div>
-        `;
+  container.querySelectorAll(".card").forEach(card => {
+    card.addEventListener("click", (e) => {
+      if (e.target.classList.contains("add-btn")) return;
+      window.location.href = `product.html?id=${card.dataset.id}`;
     });
+  });
 
-    /* CARD CLICK */
-    container.querySelectorAll(".card")
-        .forEach((card) => {
-            card.addEventListener("click", (e) => {
-                if (e.target.classList.contains("add-btn")) return;
-
-                const id = card.dataset.id;
-                window.location.href = `product.html?id=${id}`;
-            });
-        });
-
-    /* ADD TO CART */
-    container.querySelectorAll(".add-btn")
-        .forEach((btn, index) => {
-            btn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                addToCart(randomProducts[index]);
-            });
-        });
+  container.querySelectorAll(".add-btn").forEach((btn, i) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      addToCart(randomProducts[i]);
+    });
+  });
 }
 
 loadProduct();
-
-
 </script>
 <script src="cart.js"></script>
 
@@ -276,7 +501,7 @@ loadProduct();
   <div class="footer-inner">
 
     <div class="footer-brand">
-      <h3>Panpa</h3>
+      <h3>Danpa</h3>
       
     </div>
 
@@ -312,7 +537,7 @@ loadProduct();
     </div>
 
     <div class="footer-bottom">
-      © 2026 Panpa
+      © 2026 Danpa
     </div>
 
   </div>

@@ -84,17 +84,34 @@ function renderCart() {
 
         total += Number(item.price);
 
+        const imageSrc =
+            item.selectedImage ||
+            item.image_url ||
+            item.image_url1 ||
+            item.image_url2 ||
+            item.image_url3 ||
+            item.image_url4 ||
+            item.image_url5 ||
+            item.image_url6 ||
+            "";
+
         container.innerHTML += `
             <div class="cart-item">
                 <img
-                    src="${item.image_url}"
+                    src="${imageSrc}"
                     class="cart-img"
                     data-id="${item.id}"
                     style="cursor:pointer;"
                 >
                 <div>
                     <h4>${item.name}</h4>
+
+                    ${item.selectedColor ? `<p>Color: ${item.selectedColor}</p>` : ""}
+                    ${item.selectedVariation1 ? `<p>${item.selectedVariation1}</p>` : ""}
+                    ${item.selectedVariation2 ? `<p>${item.selectedVariation2}</p>` : ""}
+
                     <p>$${item.price}</p>
+
                     <button onclick="removeItem(${index})">
                         Remove
                     </button>
@@ -105,16 +122,11 @@ function renderCart() {
 
     totalBox.innerText = "Total: $" + total.toFixed(2);
 
-    /* CLICK IMAGE → PRODUCT PAGE */
     document.querySelectorAll(".cart-img").forEach(img => {
-
         img.addEventListener("click", () => {
-
             const id = img.dataset.id;
             window.location.href = `product.html?id=${id}`;
-
         });
-
     });
 }
 
