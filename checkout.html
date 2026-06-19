@@ -9,7 +9,7 @@
     <div class="header">
         <div class="headerlogotext">
             <img class="headerlogo" src="download.svg" alt="">
-            <h1><a href="index.html">Danpa</a></h1>
+            <h1><a href="index.html">Panpa</a></h1>
         </div>
             
     </div>
@@ -23,7 +23,7 @@
         <h2>Order Summary</h2>
         <div id="summary"></div>
         <div class="checkout-total" id="total"></div>
-        <button>Continue Shopping</button>
+        <!--<button>Continue Shopping</button>-->
     </div>
 
     <!-- RIGHT: FORM -->
@@ -72,22 +72,77 @@ const supabaseClient =
 </script>
 
 <script>
-// Load cart
-let cart = JSON.parse(localStorage.getItem("cart")) || [];
-let total = 0;
+/* ================= LOAD CART ================= */
 
-// Render summary
-document.getElementById("summary").innerHTML =
-    cart.map(item => {
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+/* ================= RENDER SUMMARY ================= */
+
+function renderSummary() {
+
+    const summaryEl = document.getElementById("summary");
+    const totalEl = document.getElementById("total");
+
+    let total = 0;
+
+    if (!cart.length) {
+        summaryEl.innerHTML = "<p>Your cart is empty</p>";
+        totalEl.innerHTML = "Total: $0.00";
+        return;
+    }
+
+    summaryEl.innerHTML = cart.map(item => {
+
         total += Number(item.price);
-        return `<p>${item.name} - $${item.price}</p>`;
+
+        const imageSrc =
+            item.selectedImage ||
+            item.image_url ||
+            "";
+
+        return `
+            <div class="checkout-summary-item" style="display:flex; gap:10px; margin-bottom:12px; align-items:center;">
+
+                <img
+                    src="${imageSrc}"
+                    alt="${item.name}"
+                    style="width:60px;height:60px;object-fit:cover;border-radius:6px;"
+                >
+
+                <div>
+
+                    <strong>${item.name}</strong><br>
+
+                    ${item.selectedColor ? `
+                        <span>Color: ${item.selectedColor}</span><br>
+                    ` : ""}
+
+                    ${item.selectedVariation1 ? `
+                        <span>${item.selectedVariation1}</span><br>
+                    ` : ""}
+
+                    ${item.selectedVariation2 ? `
+                        <span>${item.selectedVariation2}</span><br>
+                    ` : ""}
+
+                    <span>$${item.price}</span>
+
+                </div>
+            </div>
+        `;
     }).join("");
 
-// Show total
-document.getElementById("total").innerHTML =
-    `Total: $${total.toFixed(2)}`;
+    totalEl.innerHTML = `Total: $${total.toFixed(2)}`;
+}
 
-// Checkout submit
+/* ================= INIT ================= */
+
+document.addEventListener("DOMContentLoaded", () => {
+    renderSummary();
+});
+
+/* ================= CHECKOUT SUBMIT ================= */
+
 document.getElementById("checkoutForm").addEventListener("submit", async (e) => {
     e.preventDefault();
 

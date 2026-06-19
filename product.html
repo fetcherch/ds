@@ -13,7 +13,7 @@
     <div class="header">
         <div class="headerlogotext">
             <img class="headerlogo" src="download.svg" alt="">
-            <h1><a href="index.html">Danpa</a></h1>
+            <h1><a href="index.html">Panpa</a></h1>
         </div>
             <div class="cart-icon">
                     <button class="headerbutton" onclick="toggleCart()">Cart (<span id="cartCount">0</span>)</button>
@@ -114,31 +114,64 @@ async function loadProduct() {
       .filter(Boolean);
   }
 
-  function renderImages(index) {
+  function renderImages(colorIndex) {
 
-    const images = getImagesForColor(index);
+  const images = getImagesForColor(colorIndex);
 
-    const mainImageEl = document.getElementById("mainProductImage");
-    const thumbs = document.querySelector(".productimagesbottom");
+  const mainImageEl = document.getElementById("mainProductImage");
+  const thumbs = document.querySelector(".productimagesbottom");
 
-    if (mainImageEl && images.length) {
-      mainImageEl.src = images[0];
-    }
+  if (!thumbs) return;
 
-    if (!thumbs) return;
-
-    thumbs.innerHTML = images.map(img => `
-      <img src="${img}" class="thumbnail" style="cursor:pointer;">
-    `).join("");
-
-    thumbs.querySelectorAll(".thumbnail").forEach(thumb => {
-      thumb.addEventListener("click", () => {
-        if (mainImageEl) mainImageEl.src = thumb.src;
-      });
-    });
-
-    thumbs.querySelector(".thumbnail")?.classList.add("active");
+  // GLOBAL selected image index (shared across colors)
+  if (window.activeImageIndex == null) {
+    window.activeImageIndex = 0;
   }
+
+  // clamp index so it doesn't go out of range for this color
+  let activeIndex = window.activeImageIndex;
+  if (activeIndex >= images.length) {
+    activeIndex = images.length - 1;
+  }
+  if (activeIndex < 0) activeIndex = 0;
+
+  // render thumbnails
+  thumbs.innerHTML = images.map((img, i) => `
+    <img
+      src="${img}"
+      class="thumbnail ${i === activeIndex ? "active" : ""}"
+      style="cursor:pointer;"
+      data-index="${i}"
+    >
+  `).join("");
+
+  // set main image
+  if (mainImageEl && images[activeIndex]) {
+    mainImageEl.src = images[activeIndex];
+  }
+
+  // click handling
+  thumbs.querySelectorAll(".thumbnail").forEach(thumb => {
+    thumb.addEventListener("click", () => {
+
+      const newIndex = Number(thumb.dataset.index);
+
+      // store globally
+      window.activeImageIndex = newIndex;
+
+      // update main image
+      if (mainImageEl) {
+        mainImageEl.src = images[newIndex];
+      }
+
+      // update active UI
+      thumbs.querySelectorAll(".thumbnail")
+        .forEach(t => t.classList.remove("active"));
+
+      thumb.classList.add("active");
+    });
+  });
+}
 
   /* ================= VARIATION 1 ================= */
 
@@ -339,12 +372,7 @@ setTimeout(() => {
 
   /* ================= THUMBNAILS ================= */
 
-  document.addEventListener("click", (e) => {
-    if (e.target.classList.contains("thumbnail")) {
-      const main = document.getElementById("mainProductImage");
-      if (main) main.src = e.target.src;
-    }
-  });
+  
 
   /* ================= VARIATIONS ================= */
 
@@ -501,7 +529,7 @@ loadProduct();
   <div class="footer-inner">
 
     <div class="footer-brand">
-      <h3>Danpa</h3>
+      <h3>Panpa</h3>
       
     </div>
 
@@ -537,7 +565,7 @@ loadProduct();
     </div>
 
     <div class="footer-bottom">
-      © 2026 Danpa
+      © 2026 Panpa
     </div>
 
   </div>
