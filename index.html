@@ -13,7 +13,10 @@
 <body>
 <header>
     <div class="header">
-            <h1>ShopEase</h1>
+        <div class="headerlogotext">
+            <img class="headerlogo" src="download.svg" alt="">
+            <h1><a href="index.html">Banqa</a></h1>
+        </div>
             <div class="cart-icon">
                     <button class="headerbutton" onclick="toggleCart()">Cart (<span id="cartCount">0</span>)</button>
             </div>
@@ -84,7 +87,7 @@ const supabaseClient =
 ======================= */
 
 let products = [];
-let limit = 3;
+let limit = 65;
 let offset = 0;
 let allLoaded = false;
 let isLoading = false;
@@ -120,11 +123,7 @@ async function loadProducts(append = false) {
         return;
     }
 
-    if (append) {
-        products = [...products, ...data];
-    } else {
-        products = data;
-    }
+    products = append ? [...products, ...data] : data;
 
     offset += limit;
 
@@ -156,7 +155,7 @@ window.addEventListener("scroll", () => {
 });
 
 /* =======================
-   SEARCH (FIXED .or SYNTAX)
+   SEARCH
 ======================= */
 
 document.getElementById("searchInput")
@@ -240,8 +239,6 @@ function renderProducts(list) {
     const sortValue =
         document.getElementById("sortPrice").value;
 
-    const isSorting = sortValue !== "default";
-
     let filtered = [...list];
 
     /* CATEGORY */
@@ -252,7 +249,7 @@ function renderProducts(list) {
     /* FEATURED */
     featured.innerHTML = "";
 
-    if (!isSearching && category === "all" && !isSorting && filtered.length > 0) {
+    if (!isSearching && category === "all" && filtered.length > 0) {
 
         const newest = filtered[filtered.length - 1];
 
@@ -260,20 +257,46 @@ function renderProducts(list) {
             <div class="featured-card" data-id="${newest.id}">
                 <img src="${newest.image_url}" alt="${newest.name}">
                 <div class="featured-content">
-                    <div class="new-badge">NEW IN STORE</div>
+                    <div>
+                    <!--<div class="new-badge">New in Store</div>-->
+                    <div class="category">${newest.category}</div>
                     <h2>${newest.name}</h2>
                     <p>${newest.description || ""}</p>
+                    </div>
+                    <div>
                     <div class="price">$${newest.price}</div>
+
+                    <button class="add-btn" data-id="${newest.id}">
+                        Add to Cart
+                    </button>
+                    </div>
                 </div>
             </div>
         `;
 
-        filtered = filtered.filter(p => p.id !== newest.id);
+        const featuredCard =
+            document.querySelector(".featured-card");
 
-        document.querySelector(".featured-card")?.addEventListener("click", (e) => {
-            const id = e.currentTarget.dataset.id;
+        featuredCard?.addEventListener("click", (e) => {
+            if (e.target.classList.contains("add-btn")) return;
+
+            const id = featuredCard.dataset.id;
             window.location.href = `product.html?id=${id}`;
         });
+
+        const featuredAddBtn =
+            document.querySelector(".featured-card .add-btn");
+
+        featuredAddBtn?.addEventListener("click", (e) => {
+            e.stopPropagation();
+
+            const id = featuredAddBtn.dataset.id;
+            const product = products.find(p => p.id == id);
+
+            if (product) addToCart(product);
+        });
+
+        filtered = filtered.filter(p => p.id !== newest.id);
     }
 
     /* SORT */
@@ -305,7 +328,9 @@ function renderProducts(list) {
                     </div>
                     <div>
                         <div class="price">$${p.price}</div>
-                        <button class="add-btn">Add to Cart</button>
+                        <button class="add-btn" data-id="${p.id}">
+                            Add to Cart
+                        </button>
                     </div>
                 </div>
             </div>
@@ -323,17 +348,23 @@ function renderProducts(list) {
         });
     });
 
-    /* ADD TO CART */
-    document.querySelectorAll(".add-btn").forEach((btn, i) => {
+    /* ADD TO CART (FIXED - ID BASED) */
+    document.querySelectorAll(".card .add-btn").forEach((btn) => {
         btn.addEventListener("click", (e) => {
             e.stopPropagation();
-            addToCart(filtered[i]);
+
+            const card = btn.closest(".card");
+            const id = card.dataset.id;
+
+            const product = filtered.find(p => p.id == id);
+
+            if (product) addToCart(product);
         });
     });
 }
 
 /* =======================
-   CATEGORY + SORT EVENTS
+   EVENTS
 ======================= */
 
 document.getElementById("categoryFilter")
@@ -352,15 +383,10 @@ document.getElementById("sortPrice")
 
 loadProducts();
 
-</script>
-
-
-<script>
 /* ================= CART SYSTEM ================= */
 
 let cart = JSON.parse(localStorage.getItem("cart")) || [];
 
-/* toggle overlay */
 function toggleCart() {
     document.getElementById("cartOverlay")
         .classList.toggle("hidden");
@@ -368,25 +394,21 @@ function toggleCart() {
     renderCart();
 }
 
-/* save */
 function saveCart() {
     localStorage.setItem("cart", JSON.stringify(cart));
 }
 
-/* counter */
 function updateCartCount() {
     const el = document.getElementById("cartCount");
     if (el) el.innerText = cart.length;
 }
 
-/* add item */
 function addToCart(product) {
     cart.push(product);
     saveCart();
     updateCartCount();
 }
 
-/* remove item */
 function removeItem(index) {
     cart.splice(index, 1);
     saveCart();
@@ -394,8 +416,10 @@ function removeItem(index) {
     renderCart();
 }
 
-/* render cart UI */
+/* ================= RENDER CART ================= */
+
 function renderCart() {
+
     const container = document.getElementById("cartContainer");
     const totalBox = document.getElementById("totalPrice");
 
@@ -410,11 +434,17 @@ function renderCart() {
     }
 
     cart.forEach((item, index) => {
+
         total += Number(item.price);
 
         container.innerHTML += `
             <div class="cart-item">
-                <img src="${item.image_url}">
+                <img 
+                    src="${item.image_url}" 
+                    class="cart-img"
+                    data-id="${item.id}"
+                    style="cursor:pointer;"
+                >
                 <div>
                     <h4>${item.name}</h4>
                     <p>$${item.price}</p>
@@ -425,12 +455,17 @@ function renderCart() {
     });
 
     totalBox.innerText = "Total: $" + total.toFixed(2);
+
+    /* CLICK IMAGE → PRODUCT PAGE */
+    document.querySelectorAll(".cart-img").forEach(img => {
+        img.addEventListener("click", () => {
+            const id = img.dataset.id;
+            window.location.href = `product.html?id=${id}`;
+        });
+    });
 }
 
-/* init */
-document.addEventListener("DOMContentLoaded", () => {
-    updateCartCount();
-});
+/* ================= CHECKOUT ================= */
 
 function goToCheckout() {
     if (cart.length === 0) {
@@ -441,20 +476,17 @@ function goToCheckout() {
     window.location.href = "checkout.html";
 }
 
-/* cart overlay behavior */
+/* ================= INIT ================= */
+
 document.addEventListener("DOMContentLoaded", () => {
+    updateCartCount();
+
     const overlay = document.getElementById("cartOverlay");
     const panel = document.querySelector(".cart-panel");
 
-    overlay.addEventListener("click", () => {
-        toggleCart();
-    });
-
-    panel.addEventListener("click", (e) => {
-        e.stopPropagation();
-    });
+    overlay?.addEventListener("click", toggleCart);
+    panel?.addEventListener("click", (e) => e.stopPropagation());
 });
-
 </script>
 
 <!-- ================= CART OVERLAY ================= -->

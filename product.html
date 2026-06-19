@@ -19,16 +19,17 @@
 </header>
 
 <body>
-<div class="background">
+
     <div class="container">
         <div id="productBox">Loading product...</div>
     </div>
-</div>
+
+<div class="background">
 <div class="container">
     <h2>Similar Products</h2>
     <div id="similarProducts" class="products">Loading similar products...</div>
 </div>
-
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
@@ -76,35 +77,83 @@ async function loadProduct() {
 
     currentProduct = data;
 
+    /* ================= FILTER IMAGES ================= */
+    const images = [
+        data.image_url,
+        data.image_url2,
+        data.image_url3,
+        data.image_url4,
+        data.image_url5,
+        data.image_url6
+    ].filter(img => img && img.trim() !== "");
+
+    const mainImage = data.image_url || "";
+
+    /* ================= MAIN IMAGE + THUMBNAILS ================= */
+    const thumbnails = images
+        .map(img => `
+            <img 
+                src="${img}" 
+                alt="${data.name}" 
+                class="thumbnail"
+                style="cursor:pointer;"
+            >
+        `)
+        .join("");
+
     document.getElementById("productBox").innerHTML = `
-    <div class="product-page">
-        <div class="productimages">
-            <img src="${data.image_url}" alt="${data.name}">
-            <div class="productimagesbottom">
-                <img src="${data.image_url2}" alt="${data.name}">
-                <img src="${data.image_url3}" alt="${data.name}">
-                <img src="${data.image_url4}" alt="${data.name}">
-                <img src="${data.image_url5}" alt="${data.name}">
-                <img src="${data.image_url6}" alt="${data.name}">
+        <div class="product-page">
+            <div class="productimages">
+                
+                ${mainImage ? `
+                    <img id="mainProductImage" src="${mainImage}" alt="${data.name}">
+                ` : ""}
+
+                <div class="productimagesbottom">
+                    ${thumbnails}
+                </div>
+            </div>
+
+            <div class="productflex">
+                <div>
+                    <h1>${data.name}</h1>
+                    <p>${data.description || ""}</p>
+                    <br>
+                    <p>${data.long_description || ""}</p>
+                </div>
+
+                <div>
+                    <h2 class="paddingtopdown">$${data.price}</h2>
+                    <button id="addToCartBtn">
+                        Add to Cart
+                    </button>
+                </div>
             </div>
         </div>
+    `;
 
-        <div class="productflex">
-            <div>
-                <h1>${data.name}</h1>
-                <p>${data.description || ""}</p>
-            </div>
+    /* ================= THUMBNAIL CLICK LOGIC ================= */
+    const mainImageEl = document.getElementById("mainProductImage");
 
-            <div>
-                <h2>$${data.price}</h2>
-                <button id="addToCartBtn">
-                    Add to Cart
-                </button>
-            </div>
-        </div>
-    </div>
-`;
+    document.querySelectorAll(".thumbnail").forEach((thumb) => {
+        thumb.addEventListener("click", () => {
+            if (mainImageEl) {
+                mainImageEl.src = thumb.src;
+            }
 
+            // Remove active from all thumbnails
+            document.querySelectorAll(".thumbnail").forEach((img) => {
+                img.classList.remove("active");
+            });
+
+            // Add active to clicked thumbnail
+            thumb.classList.add("active");
+        });
+    });
+
+    document.querySelector(".thumbnail")?.classList.add("active");
+
+    /* ================= ADD TO CART ================= */
     document
         .getElementById("addToCartBtn")
         .addEventListener("click", () => {
@@ -118,8 +167,7 @@ async function loadProduct() {
 
 async function loadSimilarProducts(category, currentId) {
 
-    const container =
-        document.getElementById("similarProducts");
+    const container = document.getElementById("similarProducts");
 
     if (!container) return;
 
@@ -142,7 +190,6 @@ async function loadSimilarProducts(category, currentId) {
         return;
     }
 
-    /* Randomly select up to 8 products */
     const randomProducts = [...data]
         .sort(() => Math.random() - 0.5)
         .slice(0, 8);
@@ -153,7 +200,10 @@ async function loadSimilarProducts(category, currentId) {
 
         container.innerHTML += `
             <div class="card" data-id="${product.id}">
-                <img src="${product.image_url}" alt="${product.name}">
+                
+                ${product.image_url ? `
+                    <img src="${product.image_url}" alt="${product.name}">
+                ` : ""}
 
                 <div class="card-content">
                     <div>
@@ -176,28 +226,19 @@ async function loadSimilarProducts(category, currentId) {
     /* CARD CLICK */
     container.querySelectorAll(".card")
         .forEach((card) => {
-
             card.addEventListener("click", (e) => {
-
-                if (
-                    e.target.classList.contains("add-btn")
-                ) return;
+                if (e.target.classList.contains("add-btn")) return;
 
                 const id = card.dataset.id;
-
-                window.location.href =
-                    `product.html?id=${id}`;
+                window.location.href = `product.html?id=${id}`;
             });
         });
 
     /* ADD TO CART */
     container.querySelectorAll(".add-btn")
         .forEach((btn, index) => {
-
             btn.addEventListener("click", (e) => {
-
                 e.stopPropagation();
-
                 addToCart(randomProducts[index]);
             });
         });
@@ -209,7 +250,6 @@ loadProduct();
 
 let cart = JSON.parse(localStorage.getItem("cart")) || [];
 
-/* toggle overlay */
 function toggleCart() {
     document.getElementById("cartOverlay")
         .classList.toggle("hidden");
@@ -217,47 +257,34 @@ function toggleCart() {
     renderCart();
 }
 
-/* save */
 function saveCart() {
     localStorage.setItem("cart", JSON.stringify(cart));
 }
 
-/* counter */
 function updateCartCount() {
     const el = document.getElementById("cartCount");
-
-    if (el) {
-        el.innerText = cart.length;
-    }
+    if (el) el.innerText = cart.length;
 }
 
-/* add item */
 function addToCart(product) {
     cart.push(product);
-
     saveCart();
     updateCartCount();
 }
 
-/* remove item */
 function removeItem(index) {
     cart.splice(index, 1);
-
     saveCart();
     updateCartCount();
     renderCart();
 }
 
-/* render cart UI */
+/* ================= RENDER CART ================= */
+
 function renderCart() {
 
-    const container =
-        document.getElementById("cartContainer");
-
-    const totalBox =
-        document.getElementById("totalPrice");
-
-    if (!container || !totalBox) return;
+    const container = document.getElementById("cartContainer");
+    const totalBox = document.getElementById("totalPrice");
 
     container.innerHTML = "";
 
@@ -265,8 +292,7 @@ function renderCart() {
 
     if (cart.length === 0) {
         totalBox.innerText = "Total: $0.00";
-        container.innerHTML =
-            "<p>Your cart is empty.</p>";
+        container.innerHTML = "<p>Your cart is empty.</p>";
         return;
     }
 
@@ -276,25 +302,35 @@ function renderCart() {
 
         container.innerHTML += `
             <div class="cart-item">
-                <img src="${item.image_url}" alt="${item.name}">
+                <img 
+                    src="${item.image_url}" 
+                    class="cart-img"
+                    data-id="${item.id}"
+                    style="cursor:pointer;"
+                >
                 <div>
                     <h4>${item.name}</h4>
                     <p>$${item.price}</p>
-                    <button onclick="removeItem(${index})">
-                        Remove
-                    </button>
+                    <button onclick="removeItem(${index})">Remove</button>
                 </div>
             </div>
         `;
     });
 
-    totalBox.innerText =
-        "Total: $" + total.toFixed(2);
+    totalBox.innerText = "Total: $" + total.toFixed(2);
+
+    /* CLICK IMAGE → PRODUCT PAGE */
+    document.querySelectorAll(".cart-img").forEach(img => {
+        img.addEventListener("click", () => {
+            const id = img.dataset.id;
+            window.location.href = `product.html?id=${id}`;
+        });
+    });
 }
 
-/* checkout */
-function goToCheckout() {
+/* ================= CHECKOUT ================= */
 
+function goToCheckout() {
     if (cart.length === 0) {
         alert("Your cart is empty");
         return;
@@ -303,28 +339,16 @@ function goToCheckout() {
     window.location.href = "checkout.html";
 }
 
-/* init */
-document.addEventListener("DOMContentLoaded", () => {
+/* ================= INIT ================= */
 
+document.addEventListener("DOMContentLoaded", () => {
     updateCartCount();
 
-    const overlay =
-        document.getElementById("cartOverlay");
+    const overlay = document.getElementById("cartOverlay");
+    const panel = document.querySelector(".cart-panel");
 
-    const panel =
-        document.querySelector(".cart-panel");
-
-    if (overlay) {
-        overlay.addEventListener("click", () => {
-            toggleCart();
-        });
-    }
-
-    if (panel) {
-        panel.addEventListener("click", (e) => {
-            e.stopPropagation();
-        });
-    }
+    overlay?.addEventListener("click", toggleCart);
+    panel?.addEventListener("click", (e) => e.stopPropagation());
 });
 </script>
 <!-- ================= CART OVERLAY ================= -->

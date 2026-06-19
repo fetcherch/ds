@@ -2,26 +2,118 @@
 <html>
 <head>
     <title>Checkout</title>
+    <link rel="stylesheet" href="style.css">
 </head>
+<header>
+    <div class="header">
+            <h1><a href="index.html">ShopEase</a></h1>
+            
+        </div>
+</header>
 <body>
 
-<h1>Checkout</h1>
+<div class="checkout-wrapper">
 
-<div id="summary"></div>
+    <!-- LEFT: SUMMARY -->
+    <div class="checkout-summary">
+        <h2>Order Summary</h2>
+        <div id="summary"></div>
+        <div class="checkout-total" id="total"></div>
+    </div>
+
+    <!-- RIGHT: FORM -->
+    <form class="checkout-form" id="checkoutForm">
+
+        <h2>Shipping Details</h2>
+
+        <label>Full Name</label>
+        <input type="text" id="fullName" required>
+
+        <label>Email</label>
+        <input type="email" id="email" required>
+
+        <label>Address</label>
+        <input type="text" id="address" required>
+
+        <label>City</label>
+        <input type="text" id="city" required>
+
+        <label>Postal Code</label>
+        <input type="text" id="postalCode" required>
+
+        <label>Country</label>
+        <input type="text" id="country" value="Switzerland" required>
+
+        <button type="submit">
+            Pay with Stripe
+        </button>
+
+    </form>
+
+</div>
+
+<!-- SUPABASE (optional if you use it later) -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
 <script>
-let cart = JSON.parse(localStorage.getItem("cart")) || [];
+const SUPABASE_URL =
+    "https://lmnbhqjvtwknubkapfmb.supabase.co";
 
+const SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtbmJocWp2dHdrbnVia2FwZm1iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3NTE3NjQsImV4cCI6MjA5NzMyNzc2NH0.7UnKz9W5wV3h1_pz7Mn_9Gx_OmSI_Lr84l-He7L8ZI8";
+
+const supabaseClient =
+    window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+</script>
+
+<script>
+// Load cart
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
 let total = 0;
 
+// Render summary
 document.getElementById("summary").innerHTML =
     cart.map(item => {
         total += Number(item.price);
         return `<p>${item.name} - $${item.price}</p>`;
     }).join("");
 
-document.getElementById("summary").innerHTML +=
-    `<h2>Total: $${total.toFixed(2)}</h2>`;
+// Show total
+document.getElementById("total").innerHTML =
+    `Total: $${total.toFixed(2)}`;
+
+// Checkout submit
+document.getElementById("checkoutForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const shipping = {
+        fullName: document.getElementById("fullName").value,
+        email: document.getElementById("email").value,
+        address: document.getElementById("address").value,
+        city: document.getElementById("city").value,
+        postalCode: document.getElementById("postalCode").value,
+        country: document.getElementById("country").value
+    };
+
+    const res = await fetch("/create-checkout-session", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            cart,
+            shipping
+        })
+    });
+
+    const data = await res.json();
+
+    if (data.url) {
+        window.location.href = data.url;
+    } else {
+        alert("Payment failed to start");
+    }
+});
 </script>
 
 </body>
