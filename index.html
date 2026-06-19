@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShopEase Store</title>
+
+<link rel="stylesheet" href="style.css">
+
+
+</head>
+
+<body>
+<header>
+    <div class="header">
+            <h1>ShopEase</h1>
+            <div class="cart-icon">
+                    <button class="headerbutton" onclick="toggleCart()">Cart (<span id="cartCount">0</span>)</button>
+            </div>
+        </div>
+</header>
+<nav>
+    <div class="container">
+        <div class="nav">
+            
+            <div class="controls1">
+                <input id="searchInput" placeholder="Search products...">
+            
+            </div>
+            <div class="controls2">
+                
+                
+
+                <select id="categoryFilter">
+                    <option value="all">All Categories</option>
+                </select>
+            </div>  
+            <div class="controls3">
+                <select id="sortPrice">
+                    <option value="default">Sort By</option>
+                    <option value="low-high">Low → High</option>
+                    <option value="high-low">High → Low</option>
+                </select>
+            </div>
+            
+            
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+
+    <div class="downscalefix" id="featuredProduct"></div>
+
+    <div id="errorBox" style="color:red;text-align:center;"></div>
+
+    <div class="products" id="productContainer"></div>
+
+</div>
+<div style="text-align:center; margin: 20px;">
+    
+</div>
+
+<!--<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>-->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+<script>
+const SUPABASE_URL =
+    "https://lmnbhqjvtwknubkapfmb.supabase.co";
+
+const SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxtbmJocWp2dHdrbnVia2FwZm1iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3NTE3NjQsImV4cCI6MjA5NzMyNzc2NH0.7UnKz9W5wV3h1_pz7Mn_9Gx_OmSI_Lr84l-He7L8ZI8";
+
+const supabaseClient =
+    window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+    );
+</script>
+<script>
+
+/* =======================
+   STATE
+======================= */
+
+let products = [];
+let limit = 3;
+let offset = 0;
+let allLoaded = false;
+let isLoading = false;
+let isSearching = false;
+let searchTimeout = null;
+
+/* =======================
+   LOAD PRODUCTS (PAGINATED)
+======================= */
+
+async function loadProducts(append = false) {
+
+    if (isLoading || allLoaded || isSearching) return;
+
+    isLoading = true;
+
+    const { data, error } =
+        await supabaseClient
+            .from("products")
+            .select("*")
+            .range(offset, offset + limit - 1);
+
+    if (error) {
+        document.getElementById("errorBox").innerText =
+            "Supabase error: " + error.message;
+        isLoading = false;
+        return;
+    }
+
+    if (!data || data.length === 0) {
+        allLoaded = true;
+        isLoading = false;
+        return;
+    }
+
+    if (append) {
+        products = [...products, ...data];
+    } else {
+        products = data;
+    }
+
+    offset += limit;
+
+    if (data.length < limit) {
+        allLoaded = true;
+    }
+
+    populateCategories();
+    renderProducts(products);
+
+    isLoading = false;
+}
+
+/* =======================
+   INFINITE SCROLL
+======================= */
+
+window.addEventListener("scroll", () => {
+
+    if (allLoaded || isLoading || isSearching) return;
+
+    const scrollTop = window.scrollY;
+    const windowHeight = window.innerHeight;
+    const docHeight = document.documentElement.scrollHeight;
+
+    if (scrollTop + windowHeight >= docHeight - 200) {
+        loadProducts(true);
+    }
+});
+
+/* =======================
+   SEARCH (FIXED .or SYNTAX)
+======================= */
+
+document.getElementById("searchInput")
+.addEventListener("input", (e) => {
+
+    const value = e.target.value.trim().toLowerCase();
+
+    clearTimeout(searchTimeout);
+
+    searchTimeout = setTimeout(async () => {
+
+        if (!value) {
+            isSearching = false;
+            offset = 0;
+            allLoaded = false;
+            products = [];
+            loadProducts(false);
+            return;
+        }
+
+        isSearching = true;
+
+        const { data, error } =
+            await supabaseClient
+                .from("products")
+                .select("*")
+                .or(
+                    `name.ilike.%${value}%,category.ilike.%${value}%,description.ilike.%${value}%,keywords.ilike.%${value}%`
+                );
+
+        if (error) {
+            document.getElementById("errorBox").innerText =
+                "Search error: " + error.message;
+            return;
+        }
+
+        renderProducts(data || []);
+
+    }, 300);
+});
+
+/* =======================
+   CATEGORIES
+======================= */
+
+function populateCategories() {
+
+    const filter =
+        document.getElementById("categoryFilter");
+
+    const categories =
+        [...new Set(products.map(p => p.category))];
+
+    categories.forEach(cat => {
+
+        if (![...filter.options].some(opt => opt.value === cat)) {
+            filter.innerHTML += `
+                <option value="${cat}">
+                    ${cat}
+                </option>
+            `;
+        }
+    });
+}
+
+/* =======================
+   RENDER PRODUCTS
+======================= */
+
+function renderProducts(list) {
+
+    const container =
+        document.getElementById("productContainer");
+
+    const featured =
+        document.getElementById("featuredProduct");
+
+    const category =
+        document.getElementById("categoryFilter").value;
+
+    const sortValue =
+        document.getElementById("sortPrice").value;
+
+    const isSorting = sortValue !== "default";
+
+    let filtered = [...list];
+
+    /* CATEGORY */
+    if (category !== "all") {
+        filtered = filtered.filter(p => p.category === category);
+    }
+
+    /* FEATURED */
+    featured.innerHTML = "";
+
+    if (!isSearching && category === "all" && !isSorting && filtered.length > 0) {
+
+        const newest = filtered[filtered.length - 1];
+
+        featured.innerHTML = `
+            <div class="featured-card" data-id="${newest.id}">
+                <img src="${newest.image_url}" alt="${newest.name}">
+                <div class="featured-content">
+                    <div class="new-badge">NEW IN STORE</div>
+                    <h2>${newest.name}</h2>
+                    <p>${newest.description || ""}</p>
+                    <div class="price">$${newest.price}</div>
+                </div>
+            </div>
+        `;
+
+        filtered = filtered.filter(p => p.id !== newest.id);
+
+        document.querySelector(".featured-card")?.addEventListener("click", (e) => {
+            const id = e.currentTarget.dataset.id;
+            window.location.href = `product.html?id=${id}`;
+        });
+    }
+
+    /* SORT */
+    if (sortValue === "low-high") {
+        filtered.sort((a, b) => Number(a.price) - Number(b.price));
+    }
+
+    if (sortValue === "high-low") {
+        filtered.sort((a, b) => Number(b.price) - Number(a.price));
+    }
+
+    /* RENDER GRID */
+    container.innerHTML = "";
+
+    if (filtered.length === 0) {
+        container.innerHTML = "<p>No products found.</p>";
+        return;
+    }
+
+    filtered.forEach((p) => {
+        container.innerHTML += `
+            <div class="card" data-id="${p.id}">
+                <img src="${p.image_url}" alt="${p.name}">
+                <div class="card-content">
+                    <div>
+                        <div class="category">${p.category}</div>
+                        <h3>${p.name}</h3>
+                        <p>${p.description || ""}</p>
+                    </div>
+                    <div>
+                        <div class="price">$${p.price}</div>
+                        <button class="add-btn">Add to Cart</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+
+    /* CARD CLICK */
+    document.querySelectorAll(".card").forEach((card) => {
+        card.addEventListener("click", (e) => {
+
+            if (e.target.classList.contains("add-btn")) return;
+
+            const id = card.dataset.id;
+            window.location.href = `product.html?id=${id}`;
+        });
+    });
+
+    /* ADD TO CART */
+    document.querySelectorAll(".add-btn").forEach((btn, i) => {
+        btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            addToCart(filtered[i]);
+        });
+    });
+}
+
+/* =======================
+   CATEGORY + SORT EVENTS
+======================= */
+
+document.getElementById("categoryFilter")
+.addEventListener("change", () => {
+    if (!isSearching) renderProducts(products);
+});
+
+document.getElementById("sortPrice")
+.addEventListener("change", () => {
+    if (!isSearching) renderProducts(products);
+});
+
+/* =======================
+   START
+======================= */
+
+loadProducts();
+
+</script>
+
+
+<script>
+/* ================= CART SYSTEM ================= */
+
+let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+/* toggle overlay */
+function toggleCart() {
+    document.getElementById("cartOverlay")
+        .classList.toggle("hidden");
+
+    renderCart();
+}
+
+/* save */
+function saveCart() {
+    localStorage.setItem("cart", JSON.stringify(cart));
+}
+
+/* counter */
+function updateCartCount() {
+    const el = document.getElementById("cartCount");
+    if (el) el.innerText = cart.length;
+}
+
+/* add item */
+function addToCart(product) {
+    cart.push(product);
+    saveCart();
+    updateCartCount();
+}
+
+/* remove item */
+function removeItem(index) {
+    cart.splice(index, 1);
+    saveCart();
+    updateCartCount();
+    renderCart();
+}
+
+/* render cart UI */
+function renderCart() {
+    const container = document.getElementById("cartContainer");
+    const totalBox = document.getElementById("totalPrice");
+
+    container.innerHTML = "";
+
+    let total = 0;
+
+    if (cart.length === 0) {
+        totalBox.innerText = "Total: $0.00";
+        container.innerHTML = "<p>Your cart is empty.</p>";
+        return;
+    }
+
+    cart.forEach((item, index) => {
+        total += Number(item.price);
+
+        container.innerHTML += `
+            <div class="cart-item">
+                <img src="${item.image_url}">
+                <div>
+                    <h4>${item.name}</h4>
+                    <p>$${item.price}</p>
+                    <button onclick="removeItem(${index})">Remove</button>
+                </div>
+            </div>
+        `;
+    });
+
+    totalBox.innerText = "Total: $" + total.toFixed(2);
+}
+
+/* init */
+document.addEventListener("DOMContentLoaded", () => {
+    updateCartCount();
+});
+
+function goToCheckout() {
+    if (cart.length === 0) {
+        alert("Your cart is empty");
+        return;
+    }
+
+    window.location.href = "checkout.html";
+}
+
+/* cart overlay behavior */
+document.addEventListener("DOMContentLoaded", () => {
+    const overlay = document.getElementById("cartOverlay");
+    const panel = document.querySelector(".cart-panel");
+
+    overlay.addEventListener("click", () => {
+        toggleCart();
+    });
+
+    panel.addEventListener("click", (e) => {
+        e.stopPropagation();
+    });
+});
+
+</script>
+
+<!-- ================= CART OVERLAY ================= -->
+<div id="cartOverlay" class="cart-overlay hidden">
+    <div class="cart-panel">
+
+        <div class="cart-header">
+            <h2>Your Cart 🛒</h2>
+            <button onclick="toggleCart()">✖</button>
+        </div>
+
+        <div id="cartContainer"></div>
+
+        <div class="cart-footer">
+            <div id="totalPrice">Total: $0.00</div>
+            <button onclick="goToCheckout()">Checkout</button>
+        </div>
+
+    </div>
+</div>
+</body>
+</html>
