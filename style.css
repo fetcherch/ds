@@ -255,7 +255,7 @@ textarea:focus {
     background:#ffffff;
     border-radius:16px;
     overflow:hidden;
-    height: 400px;
+    
     cursor: pointer;
     display: flex;
     flex-direction: column;
@@ -280,7 +280,7 @@ textarea:focus {
 .card-content {
     display: flex;
     flex-grow: 1;
-    padding: 15px;
+    padding: 16px;
     flex-direction: column;
     justify-content: space-between;
 }
