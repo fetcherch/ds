@@ -383,6 +383,17 @@ button:hover{
 .add-btn{
     color: white;
 }
+
+
+.add-btn.added {
+    background: #22c55e; /* green */
+    color: white;
+}
+
+.add-btn.added:hover {
+    background: #16a34a;
+}
+
 .cart-header {
     display: flex;
     justify-content: space-between;
@@ -727,4 +738,20 @@ button:hover{
 .color-btn.selected {
     border: 2px solid var(--color2);
     
+}
+
+
+
+
+.quantity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    justify-content: center;
+}
+
+.quantity button {
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
 }

@@ -84,16 +84,21 @@ const supabaseClient =
 <script>
 
 /* =======================
-   STATE
+   GLOBAL STATE
 ======================= */
 
 let products = [];
+window.products = products;
+
 let limit = 65;
 let offset = 0;
 let allLoaded = false;
 let isLoading = false;
 let isSearching = false;
 let searchTimeout = null;
+
+/* expose render for cart.js sync */
+window.renderProducts = renderProducts;
 
 /* =======================
    LOAD PRODUCTS (PAGINATED)
@@ -125,6 +130,8 @@ async function loadProducts(append = false) {
     }
 
     products = append ? [...products, ...data] : data;
+
+    window.products = products;
 
     offset += limit;
 
@@ -173,13 +180,13 @@ document.getElementById("searchInput")
             offset = 0;
             allLoaded = false;
             products = [];
+            window.products = products;
             loadProducts(false);
             return;
         }
 
         isSearching = true;
 
-        // ✅ FIX: escape commas so Supabase doesn't break parsing
         value = value.replace(/,/g, "%2C");
 
         const { data, error } =
@@ -234,8 +241,6 @@ function renderProducts(list) {
     const container =
         document.getElementById("productContainer");
 
-    
-
     const category =
         document.getElementById("categoryFilter").value;
 
@@ -244,14 +249,10 @@ function renderProducts(list) {
 
     let filtered = [...list];
 
-    /* CATEGORY */
     if (category !== "all") {
         filtered = filtered.filter(p => p.category === category);
     }
 
-    
-
-    /* SORT */
     if (sortValue === "low-high") {
         filtered.sort((a, b) => Number(a.price) - Number(b.price));
     }
@@ -260,7 +261,8 @@ function renderProducts(list) {
         filtered.sort((a, b) => Number(b.price) - Number(a.price));
     }
 
-    /* RENDER GRID */
+    const cart = JSON.parse(localStorage.getItem("cart")) || [];
+
     container.innerHTML = "";
 
     if (filtered.length === 0) {
@@ -269,92 +271,88 @@ function renderProducts(list) {
     }
 
     filtered.forEach((p) => {
+
+        const quantity = cart
+        .filter(item => item.id == p.id)
+        .reduce((sum, item) => sum + item.quantity, 0);
+
         container.innerHTML += `
             <div class="card" data-id="${p.id}">
                 <img src="${p.image_url}" alt="${p.name}">
+
                 <div class="card-content">
+
                     <div>
                         <div class="category">${p.category}</div>
                         <h3>${p.name}</h3>
                         <p>${p.description || ""}</p>
                     </div>
+
                     <div>
                         <div class="price">$${p.price}</div>
-                        <button class="add-btn" data-id="${p.id}">
-                            Add to Cart
+
+                        <button
+                            class="add-btn ${quantity > 0 ? 'added' : ''}"
+                            data-id="${p.id}">
+                            Add to Cart${quantity > 0 ? ` (${quantity})` : ''}
                         </button>
+
                     </div>
+
                 </div>
             </div>
         `;
     });
 
     /* CARD CLICK */
-    document.querySelectorAll(".card").forEach((card) => {
-        card.addEventListener("click", (e) => {
+    document.querySelectorAll(".card").forEach(card => {
 
+        card.addEventListener("click", (e) => {
             if (e.target.classList.contains("add-btn")) return;
 
-            const id = card.dataset.id;
-            window.location.href = `product.html?id=${id}`;
+            window.location.href = `product.html?id=${card.dataset.id}`;
         });
+
     });
 
     /* ADD TO CART */
-document.querySelectorAll(".card .add-btn").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-        e.stopPropagation();
+    document.querySelectorAll(".add-btn").forEach(btn => {
 
-        const card = btn.closest(".card");
-        const id = card.dataset.id;
+        btn.addEventListener("click", (e) => {
 
-        const product = filtered.find(p => p.id == id);
+            e.stopPropagation();
 
-        if (!product) return;
+            const card = btn.closest(".card");
+            const id = card.dataset.id;
 
-        /* DEFAULT COLOR */
-        const colorParts = (product.colors || "")
-            .split(",")
-            .map(v => v.trim())
-            .filter(Boolean);
+            const product = filtered.find(p => p.id == id);
+            if (!product) return;
 
-        const firstColor =
-            colorParts.length
-                ? colorParts[0].split(":")[0].trim()
-                : null;
+            const v1 = (product.variations1 || "").split(",");
+            const v2 = (product.variations2 || "").split(",");
 
-        /* DEFAULT VARIATION 1 */
-        const v1Parts = (product.variations1 || "")
-            .split(",")
-            .map(v => v.trim())
-            .filter(Boolean);
+            const firstColor = product.colors
+            ? product.colors.split(",")[0]?.split(":")[0]?.trim()
+            : null;
 
-        const defaultVariation1 =
-            v1Parts.length > 1
-                ? v1Parts[1]
-                : null;
+            addToCart({
+                ...product,
 
-        /* DEFAULT VARIATION 2 */
-        const v2Parts = (product.variations2 || "")
-            .split(",")
-            .map(v => v.trim())
-            .filter(Boolean);
+                selectedVariation1: v1[1] || null,
+                selectedVariation2: v2[1] || null,
 
-        const defaultVariation2 =
-            v2Parts.length > 1
-                ? v2Parts[1]
-                : null;
+                selectedColor: firstColor,
+                selectedColorIndex: 0,
 
-        addToCart({
-            ...product,
-            selectedColor: firstColor,
-            selectedColorIndex: 0,
-            selectedVariation1: defaultVariation1,
-            selectedVariation2: defaultVariation2,
-            selectedImage: product.image_url
+                selectedImage: product.image_url
+            });
+            
+
+            /* 🔥 FORCE IMMEDIATE UI SYNC */
+            renderProducts(products);
         });
+
     });
-});
 }
 
 /* =======================
@@ -369,6 +367,14 @@ document.getElementById("categoryFilter")
 document.getElementById("sortPrice")
 .addEventListener("change", () => {
     if (!isSearching) renderProducts(products);
+});
+
+/* =======================
+   CART SYNC (IMPORTANT)
+======================= */
+
+window.addEventListener("cartUpdated", () => {
+    renderProducts(products);
 });
 
 /* =======================

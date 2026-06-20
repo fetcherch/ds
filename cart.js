@@ -1,7 +1,92 @@
-/* ================= CART SYSTEM ================= */
+/* ================= CART STATE ================= */
 
 let cart = JSON.parse(localStorage.getItem("cart")) || [];
 let scrollY = 0;
+
+/* ================= UI SYNC EVENT ================= */
+
+function emitCartUpdate() {
+    window.dispatchEvent(new Event("cartUpdated"));
+}
+
+/* ================= HELPERS ================= */
+
+function getCart() {
+    return JSON.parse(localStorage.getItem("cart")) || [];
+}
+
+function saveCart() {
+    localStorage.setItem("cart", JSON.stringify(cart));
+}
+
+/* ================= CART COUNT ================= */
+
+function updateCartCount() {
+
+    const el = document.getElementById("cartCount");
+    if (!el) return;
+
+    const currentCart = getCart();
+    const totalItems = currentCart.reduce((sum, item) => sum + item.quantity, 0);
+
+    el.innerText = totalItems;
+}
+
+/* ================= ADD TO CART ================= */
+
+function addToCart(product) {
+
+    const currentCart = getCart();
+
+    const existing = currentCart.find(item =>
+        item.id == product.id &&
+        item.selectedColor === product.selectedColor &&
+        item.selectedVariation1 === product.selectedVariation1 &&
+        item.selectedVariation2 === product.selectedVariation2
+    );
+
+    if (existing) {
+        existing.quantity += 1;
+    } else {
+        currentCart.push({
+            ...product,
+            quantity: 1
+        });
+    }
+
+    cart = currentCart;
+    saveCart();
+    updateCartCount();
+
+    emitCartUpdate();
+}
+
+/* ================= REMOVE ITEM ================= */
+
+function removeItem(index) {
+
+    const currentCart = getCart();
+
+    const item = currentCart[index];
+
+    if (!item) return;
+
+    if (item.quantity > 1) {
+        item.quantity -= 1;
+    } else {
+        currentCart.splice(index, 1);
+    }
+
+    cart = currentCart;
+    localStorage.setItem("cart", JSON.stringify(cart));
+
+    updateCartCount();
+    renderCart();
+
+    emitCartUpdate();
+}
+
+/* ================= CART TOGGLE ================= */
 
 function toggleCart() {
 
@@ -41,28 +126,6 @@ function toggleCart() {
     }
 }
 
-function saveCart() {
-    localStorage.setItem("cart", JSON.stringify(cart));
-}
-
-function updateCartCount() {
-    const el = document.getElementById("cartCount");
-    if (el) el.innerText = cart.length;
-}
-
-function addToCart(product) {
-    cart.push(product);
-    saveCart();
-    updateCartCount();
-}
-
-function removeItem(index) {
-    cart.splice(index, 1);
-    saveCart();
-    updateCartCount();
-    renderCart();
-}
-
 /* ================= RENDER CART ================= */
 
 function renderCart() {
@@ -70,43 +133,34 @@ function renderCart() {
     const container = document.getElementById("cartContainer");
     const totalBox = document.getElementById("totalPrice");
 
+    const currentCart = getCart();
+
     container.innerHTML = "";
 
     let total = 0;
 
-    if (cart.length === 0) {
+    if (currentCart.length === 0) {
         totalBox.innerText = "Total: $0.00";
         container.innerHTML = "<p>Your cart is empty.</p>";
         return;
     }
 
-    cart.forEach((item, index) => {
+    currentCart.forEach((item, index) => {
 
-        total += Number(item.price);
+        total += Number(item.price) * item.quantity;
 
         const imageSrc =
             item.selectedImage ||
             item.image_url ||
-            item.image_url1 ||
-            item.image_url2 ||
-            item.image_url3 ||
-            item.image_url4 ||
-            item.image_url5 ||
-            item.image_url6 ||
             "";
 
         container.innerHTML += `
             <div class="cart-item">
-                <img
-                    src="${imageSrc}"
-                    class="cart-img"
-                    data-id="${item.id}"
-                    style="cursor:pointer;"
-                >
+                <img src="${imageSrc}" class="cart-img" data-id="${item.id}" style="cursor:pointer;">
                 <div>
-                    <h4>${item.name}</h4>
+                    <h4>${item.name} × ${item.quantity}</h4>
 
-                    ${item.selectedColor ? `<p>Color: ${item.selectedColor}</p>` : ""}
+                    ${item.selectedColor ? `<p>${item.selectedColor}</p>` : ""}
                     ${item.selectedVariation1 ? `<p>${item.selectedVariation1}</p>` : ""}
                     ${item.selectedVariation2 ? `<p>${item.selectedVariation2}</p>` : ""}
 
@@ -124,8 +178,7 @@ function renderCart() {
 
     document.querySelectorAll(".cart-img").forEach(img => {
         img.addEventListener("click", () => {
-            const id = img.dataset.id;
-            window.location.href = `product.html?id=${id}`;
+            window.location.href = `product.html?id=${img.dataset.id}`;
         });
     });
 }
@@ -134,7 +187,9 @@ function renderCart() {
 
 function goToCheckout() {
 
-    if (cart.length === 0) {
+    const currentCart = getCart();
+
+    if (currentCart.length === 0) {
         alert("Your cart is empty");
         return;
     }
@@ -152,9 +207,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const panel = document.querySelector(".cart-panel");
 
     overlay?.addEventListener("click", toggleCart);
+    panel?.addEventListener("click", (e) => e.stopPropagation());
+});
 
-    panel?.addEventListener("click", (e) => {
-        e.stopPropagation();
-    });
+/* ================= CROSS-PAGE SYNC ================= */
 
+window.addEventListener("cartUpdated", () => {
+
+    updateCartCount();
+
+    // refresh cart if open
+    if (document.getElementById("cartOverlay")?.classList.contains("hidden") === false) {
+        renderCart();
+    }
+
+    // product page sync
+    if (typeof window.updateAddToCartButton === "function") {
+        window.updateAddToCartButton();
+    }
+
+    // product listing sync
+    if (typeof window.renderProducts === "function") {
+        window.renderProducts(window.products);
+    }
 });
