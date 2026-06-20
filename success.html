@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Confirmed - Panpa</title>
+
+<link rel="stylesheet" href="style.css">
+<link rel="icon" type="image/svg+xml" href="/download.svg">
+</head>
+
+<body>
+
+<header>
+    <div class="header">
+        <div class="headerlogotext">
+            <img class="headerlogo" src="download.svg" alt="">
+            <h1><a href="index.html">Panpa</a></h1>
+        </div>
+    </div>
+</header>
+
+<div class="containersmall">
+
+    <div class="checkout-form">
+
+        <h1>🎉 Order Confirmed</h1>
+
+        <p>
+            Thank you for your purchase.
+        </p>
+
+        <p id="emailMessage">
+            A confirmation email has been sent.
+        </p>
+
+        <hr>
+
+        <h2>Shipping Information</h2>
+
+        <div id="shippingInfo"></div>
+
+        <hr>
+
+        <h2>Items Ordered</h2>
+
+        <div id="orderItems"></div>
+
+        <div
+            id="orderTotal"
+            style="margin-top:20px;font-weight:bold;font-size:1.1rem;"
+        ></div>
+
+        <br>
+
+        <a href="index.html">
+            <button type="button">
+                Continue Shopping
+            </button>
+        </a>
+
+    </div>
+
+</div>
+
+<script>
+
+const email =
+    localStorage.getItem("checkoutEmail");
+
+const shipping =
+    JSON.parse(
+        localStorage.getItem("checkoutShipping") || "{}"
+    );
+
+const cart =
+    JSON.parse(
+        localStorage.getItem("checkoutCart") || "[]"
+    );
+
+if (email) {
+    document.getElementById("emailMessage").textContent =
+        `A confirmation email has been sent to ${email}.`;
+}
+
+document.getElementById("shippingInfo").innerHTML = `
+    <p><strong>Name:</strong> ${shipping.fullName || ""}</p>
+    <p><strong>Email:</strong> ${shipping.email || ""}</p>
+    <p><strong>Address:</strong> ${shipping.address || ""}</p>
+    <p><strong>City:</strong> ${shipping.city || ""}</p>
+    <p><strong>Postal Code:</strong> ${shipping.postalCode || ""}</p>
+    <p><strong>Country:</strong> ${shipping.country || ""}</p>
+`;
+
+let total = 0;
+
+document.getElementById("orderItems").innerHTML =
+    cart.map(item => {
+
+        total += Number(item.price);
+
+        return `
+            <div style="
+                display:flex;
+                gap:12px;
+                margin-bottom:16px;
+                align-items:center;
+            ">
+
+                <img
+                    src="${
+                        item.selectedImage ||
+                        item.image_url ||
+                        ""
+                    }"
+                    alt="${item.name}"
+                    style="
+                        width:70px;
+                        height:70px;
+                        object-fit:cover;
+                        border-radius:8px;
+                    "
+                >
+
+                <div>
+
+                    <strong>${item.name}</strong><br>
+
+                    ${
+                        item.selectedColor
+                        ? `Color: ${item.selectedColor}<br>`
+                        : ""
+                    }
+
+                    ${
+                        item.selectedVariation1
+                        ? `${item.selectedVariation1}<br>`
+                        : ""
+                    }
+
+                    ${
+                        item.selectedVariation2
+                        ? `${item.selectedVariation2}<br>`
+                        : ""
+                    }
+
+                    $${Number(item.price).toFixed(2)}
+
+                </div>
+
+            </div>
+        `;
+    }).join("");
+
+document.getElementById("orderTotal").innerHTML =
+    `Total Paid: $${total.toFixed(2)}`;
+
+// clear actual cart
+localStorage.removeItem("cart");
+
+</script>
+
+</body>
+</html>
