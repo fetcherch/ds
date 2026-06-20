@@ -49,7 +49,7 @@ nav .container{
     padding-top: 0;
 }
 header{
-        min-width: 266px;
+    min-width: 266px;
 
     background:var(--color1);
     position: sticky;
@@ -193,6 +193,7 @@ textarea:focus {
 }
 
 .container {
+    min-width: 266px;
     max-width: 1300px;
     margin: 0 auto;
     padding: 16px;
@@ -501,7 +502,7 @@ button:hover{
 
 .footer {
   background: var(--color1);
-  
+  min-width: 266px;
   
 }
 
@@ -567,14 +568,7 @@ button:hover{
 
 /* ================= CHECKOUT PAGE ================= */
 
-.checkout-wrapper {
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 16px;
-    display: grid;
-    
-    gap: var(--gap);
-}
+
 
 /* Left side: form */
 .checkout-form {
@@ -583,7 +577,7 @@ button:hover{
     padding: 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    
 }
 
 /* Right side: summary */
@@ -592,7 +586,7 @@ button:hover{
     border-radius: 16px;
     padding: 16px;
     height: fit-content;
-    
+    margin-bottom: 16px;
 }
 
 /* Section titles */
