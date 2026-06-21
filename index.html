@@ -101,6 +101,23 @@ let searchTimeout = null;
 window.renderProducts = renderProducts;
 
 /* =======================
+   IMAGE HELPERS (FIX)
+======================= */
+
+function getPrimaryImage(imageField) {
+    if (!imageField) return "";
+    return imageField.split("|||")[0].trim();
+}
+
+function getImageList(imageField) {
+    if (!imageField) return [];
+    return imageField
+        .split("|||")
+        .map(v => v.trim())
+        .filter(Boolean);
+}
+
+/* =======================
    LOAD PRODUCTS (PAGINATED)
 ======================= */
 
@@ -273,12 +290,12 @@ function renderProducts(list) {
     filtered.forEach((p) => {
 
         const quantity = cart
-        .filter(item => item.id == p.id)
-        .reduce((sum, item) => sum + item.quantity, 0);
+            .filter(item => item.id == p.id)
+            .reduce((sum, item) => sum + item.quantity, 0);
 
         container.innerHTML += `
             <div class="card" data-id="${p.id}">
-                <img src="${p.image_url}" alt="${p.name}">
+                <img src="${getPrimaryImage(p.image_url)}" alt="${p.name}">
 
                 <div class="card-content">
 
@@ -332,8 +349,8 @@ function renderProducts(list) {
             const v2 = (product.variations2 || "").split(",");
 
             const firstColor = product.colors
-            ? product.colors.split(",")[0]?.split(":")[0]?.trim()
-            : null;
+                ? product.colors.split(",")[0]?.split(":")[0]?.trim()
+                : null;
 
             addToCart({
                 ...product,
@@ -344,9 +361,9 @@ function renderProducts(list) {
                 selectedColor: firstColor,
                 selectedColorIndex: 0,
 
-                selectedImage: product.image_url
+                selectedImage: getPrimaryImage(product.image_url),
+                imageGallery: getImageList(product.image_url)
             });
-            
 
             /* 🔥 FORCE IMMEDIATE UI SYNC */
             renderProducts(products);
@@ -382,6 +399,7 @@ window.addEventListener("cartUpdated", () => {
 ======================= */
 
 loadProducts();
+
 </script>
 <script src="cart.js"></script>
 
@@ -390,8 +408,8 @@ loadProducts();
     <div class="cart-panel">
 
         <div class="cart-header">
-            <h2>Your Cart 🛒</h2>
-            <button onclick="toggleCart()">✖</button>
+            <h2>Your Cart</h2>
+            <button class="cart-closebutton" onclick="toggleCart()">&times;</button>
         </div>
 
         <div id="cartContainer"></div>

@@ -1,3 +1,4 @@
+
 /* ================= CART STATE ================= */
 
 let cart = JSON.parse(localStorage.getItem("cart")) || [];
@@ -15,7 +16,8 @@ function getCart() {
     return JSON.parse(localStorage.getItem("cart")) || [];
 }
 
-function saveCart() {
+function saveCart(updatedCart) {
+    cart = updatedCart;
     localStorage.setItem("cart", JSON.stringify(cart));
 }
 
@@ -54,10 +56,9 @@ function addToCart(product) {
         });
     }
 
-    cart = currentCart;
-    saveCart();
-    updateCartCount();
+    saveCart(currentCart);
 
+    updateCartCount();
     emitCartUpdate();
 }
 
@@ -66,7 +67,6 @@ function addToCart(product) {
 function removeItem(index) {
 
     const currentCart = getCart();
-
     const item = currentCart[index];
 
     if (!item) return;
@@ -77,12 +77,10 @@ function removeItem(index) {
         currentCart.splice(index, 1);
     }
 
-    cart = currentCart;
-    localStorage.setItem("cart", JSON.stringify(cart));
+    saveCart(currentCart);
 
     updateCartCount();
     renderCart();
-
     emitCartUpdate();
 }
 
@@ -156,7 +154,9 @@ function renderCart() {
 
         container.innerHTML += `
             <div class="cart-item">
+
                 <img src="${imageSrc}" class="cart-img" data-id="${item.id}" style="cursor:pointer;">
+
                 <div>
                     <h4>${item.name} × ${item.quantity}</h4>
 
@@ -164,12 +164,15 @@ function renderCart() {
                     ${item.selectedVariation1 ? `<p>${item.selectedVariation1}</p>` : ""}
                     ${item.selectedVariation2 ? `<p>${item.selectedVariation2}</p>` : ""}
 
-                    <p>$${item.price}</p>
+                    <div class="cart-bottom-row">
+                        <span class="cart-price">$${(Number(item.price) * item.quantity).toFixed(2)}</span>
 
-                    <button onclick="removeItem(${index})">
-                        Remove
-                    </button>
+                        <button class="cart-removebutton" onclick="removeItem(${index})">
+                            Remove
+                        </button>
+                    </div>
                 </div>
+
             </div>
         `;
     });
@@ -216,17 +219,14 @@ window.addEventListener("cartUpdated", () => {
 
     updateCartCount();
 
-    // refresh cart if open
-    if (document.getElementById("cartOverlay")?.classList.contains("hidden") === false) {
+    if (!document.getElementById("cartOverlay")?.classList.contains("hidden")) {
         renderCart();
     }
 
-    // product page sync
     if (typeof window.updateAddToCartButton === "function") {
         window.updateAddToCartButton();
     }
 
-    // product listing sync
     if (typeof window.renderProducts === "function") {
         window.renderProducts(window.products);
     }
